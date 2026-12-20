@@ -8,6 +8,12 @@ Keep working or playing a game on your main desktop while an agent operates supp
 
 ![Agent Manager in English showing the Windows desktop launcher, game mode and independent planner and executor controls](docs/dashboard-en.png)
 
+### Inside the Windows desktop
+
+![Windows child desktop in the panel with its own taskbar, pointer and Calculator](docs/windows-desktop.png)
+
+*Real Windows session captured during the v0.4 manual control test. The operator clicked 7 × 6 in the panel. Calculator displayed 42 while the main desktop retained its pointer and focus. The earlier panel shown here is in Chinese.*
+
 ## How desktop isolation works
 
 1. **Open a Windows desktop.** Create it before assigning work. Windows handles sign-in in its own security dialog. You do not need a virtual machine.

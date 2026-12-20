@@ -8,6 +8,10 @@
 
 ![英文工作台](docs/dashboard-en.png)
 
+![Windows 子桌面实测](docs/windows-desktop.png)
+
+上图为 0.4 版实机测试。通过面板手动接管后，在独立 Windows 桌面点击计算器，结果为 42，检测期间主屏鼠标和焦点没有变化。
+
 ## 运行
 
 下载 Release 中的 Windows 压缩包，完整解压到可写目录，双击 **启动 Agent Manager.vbs**。若系统禁止 VBS，使用 **启动本机面板.cmd**。源码 ZIP 需要先构建。
