@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>离线表单</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:30px;background:#f5f8fb;color:#192f3e;font:16px/1.55 "Microsoft YaHei",sans-serif}header,section{display:flex;justify-content:space-between;align-items:center;gap:18px}header{font-size:14px;color:#496476}b{color:#116c60;font-weight:600}h1{font-size:26px;letter-spacing:1px;margin:20px 0 16px}form{display:flex;gap:10px}input,button{border:1px solid #bbccd6;border-radius:9px;padding:12px;font:18px Consolas}input{width:100%;flex:1;min-width:0;color:#112e41}button{background:#176c60;color:white;font:15px "Microsoft YaHei";padding:0 20px;border-color:#176c60}section{margin-top:23px;border-top:1px solid #d4dee4;padding-top:14px;font-size:15px}output{font:17px Consolas}
+</style>
+<header><span>本地样例 · 独立浏览器环境</span><b id="tag"></b></header>
+<h1>录入测试单号</h1>
+<form><input aria-label="单号" required autocomplete="off"><button>提交</button></form>
+<section><span>已提交 <b id="count">0</b> 笔</span><output>—</output></section>
+<script>
+const tag=location.hash.slice(1)
+document.querySelector('#tag').textContent='任务 '+tag
+window.entries=[]
+document.querySelector('form').onsubmit=e=>{
+ e.preventDefault()
+ const el=document.querySelector('input')
+ window.entries.push(el.value)
+ document.querySelector('output').value=el.value
+ document.querySelector('#count').textContent=window.entries.length
+ localStorage.setItem('last',el.value)
+ el.value=''
+}
+</script>
+</html>

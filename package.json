@@ -1,0 +1,32 @@
+{
+  "name": "agent-manager-local",
+  "version": "0.6.0",
+  "private": true,
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "start": "node server/main.mjs",
+    "setup:browser": "playwright-core install firefox",
+    "mcp": "node server/mcp.mjs",
+    "build": "node 前端/build.cjs && node widget/build.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.15.0",
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@openai/codex-sdk": "0.179.0",
+    "esbuild": "0.28.2",
+    "fastify": "5.12.10",
+    "jsonc-parser": "3.3.1",
+    "koffi": "3.5.1",
+    "ollama": "0.6.4",
+    "playwright-core": "1.62.1",
+    "pngjs": "7.0.0",
+    "which": "6.0.1",
+    "zod": "4.6.7"
+  },
+  "license": "MIT",
+  "repository": "github:YunxinZeng/Agent-Manager"
+}

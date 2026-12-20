@@ -1,0 +1,48 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempDisposable,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
+import {service} from '../server/http.mjs';
+import {setTimeout as delay} from 'node:timers/promises';
+test('real WorkBuddy connector transport + task-scoped grant, no account or app needed',async t=>{
+ const dir=await mkdtempDisposable(join(tmpdir(),'wb-live-grant-'));
+ const wb={id:'workbuddy',kind:'manual',name:'WorkBuddy'};
+ const registry={map:new Map([[wb.id,wb],...['hermes','codex','ollama'].map(id=>[id,{id}])]),check:r=>r.id==='direct'?null:wb,list:()=>[wb]};
+ const {app,info,mgr,origin}=await service({home:dir.path,registry,html:'ok'});
+ await writeFile(join(dir.path,'connection.json'),JSON.stringify(info));
+ const client=new Client({name:'fixture.workbuddy',version:'1'});
+ t.after(async()=>{await client.close();await app.close();await dir.remove()});
+ await client.connect(new StdioClientTransport({command:process.execPath,args:[fileURLToPath(new URL('../server/workbuddy-mcp.mjs',import.meta.url))],env:{AGENT_MANAGER_HOME:dir.path}}));
+ const call=(name,args)=>client.callTool({name,arguments:args});
+ const req=(dest,opts={})=>fetch(origin+'/api/'+dest,{...opts,headers:{Authorization:'Bearer '+info.uiToken,...opts.headers}});
+ const j=mgr.submit({name:'手动测试',prompt:'只返回编号',receiver:{id:'workbuddy'}});
+ await delay(25);assert.equal(j.state,'manual');
+ const issue=async()=>{const res=await req('jobs/'+j.id+'/workbuddy',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});return (await res.json()).code};
+ assert.equal((await req('state',{headers:{Authorization:'Bearer '+info.workbuddyToken}})).status,401);
+ assert.equal((await req('state',{headers:{Origin:'https://untrusted.invalid'}})).status,403);
+ const old=await issue(),code=await issue();assert.ok(code&&code!==old);
+ assert.equal((await call('take_workbuddy_job',{code:old})).isError,true);
+ assert.notEqual((await call('take_workbuddy_job',{code})).isError,true);
+ assert.equal((await call('take_workbuddy_job',{code})).isError,true);
+ const args={code,text:'WB-7319'};
+ assert.notEqual((await call('report_workbuddy_result',args)).isError,true);
+ assert.equal((await call('report_workbuddy_result',args)).isError,true);
+ assert.equal(j.state,'review');assert.equal(j.answer,args.text);assert.equal(j.reportVia,'workbuddy');
+ const noShare=mgr.submit({name:'未授权',receiver:{id:'workbuddy'}});
+ const next=mgr.submit({name:'限定队列',prompt:'ONLY-QUEUE',workbuddyQueue:true,receiver:{id:'workbuddy'}});
+ await delay(20);
+ const state=async()=>JSON.parse((await call('workbuddy_connection_status',{})).content[0].text);
+ assert.equal((await state()).pending,1);
+ const take=async()=>JSON.parse((await call('take_next_workbuddy_job',{})).content[0].text);
+ mgr.set({game:true});assert.equal((await take()).found,false);mgr.set({game:false});
+ const receipt=await take();assert.equal(receipt.found,true);assert.equal(receipt.name,next.name);assert(receipt.instruction.includes('ONLY-QUEUE'));
+ assert.equal((await take()).found,false);assert.equal((await state()).pending,0);
+ assert(!noShare.wbClaimed);
+ assert.notEqual((await call('report_workbuddy_result',{code:receipt.code,text:'WM-8173'})).isError,true);
+ assert.equal(next.answer,'WM-8173');assert.equal(next.reportVia,'workbuddy');assert.equal(next.state,'review')
+});
+
