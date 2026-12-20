@@ -16,11 +16,18 @@ import {HOME} from './paths.mjs';
 const base=fileURLToPath(new URL('../',import.meta.url));
 const token=()=>randomBytes(32).toString('hex');
 export async function service({home=HOME,registry,port=0,widgetPort=0,uiToken=token(),mcpToken=token(),workbuddyToken=token(),html,onStop}={}){
- const page=()=>html??fs.readFileSync(path.join(base,'前端','live.html'),'utf8');
+ const page=()=>html??fs.readFileSync(path.join(base,'前端',preferences.language==='en'?'live.en.html':'live.html'),'utf8');
  const handoffs=new Map();let lastClient=null,lastCheck=0,install='absent';
  const app=Fastify({logger:false,bodyLimit:6000000,requestTimeout:30000});
  const mgr=new Manager(home,registry);
- function registered(){return !!registry||wbStatus()==='installed'}
+ const prefsKey='panel-preferences';
+ const preferences=JSON.parse(mgr.db.prepare('SELECT value FROM kv WHERE k=?').get(prefsKey)?.value||'null')||{language:'zh-CN',mcp:true,workbuddy:true};
+ const savePrefs=next=>{
+  mgr.db.prepare("INSERT OR REPLACE INTO kv(k,value) VALUES(?,?)").run(prefsKey,JSON.stringify(next));
+  Object.assign(preferences,next);mgr.version++
+ };
+ let lastMcp=0;
+ function registered(){return preferences.workbuddy&&(!!registry||wbStatus()==='installed')}
  const relay=await startDispatch({mgr,handoffs,preferredPort:widgetPort,registered}).catch(async e=>{await mgr.shutdown();throw e});
  const inbox=()=>[...mgr.jobs.values()].filter(j=>j.workbuddyQueue&&!j.wbAuto&&j.receiver.id==='workbuddy'&&j.state==='manual'&&!j.wbClaimed);
  function stateWB(){
@@ -45,21 +52,37 @@ export async function service({home=HOME,registry,port=0,widgetPort=0,uiToken=to
    if(req.url==='/'&&req.method==='GET'||req.url==='/health'&&req.method==='GET')return;
    const auth=req.headers.authorization;
    if(auth==='Bearer '+uiToken)req.scope='ui';
-   else if(auth==='Bearer '+mcpToken)req.scope='mcp';
-   else if(auth==='Bearer '+workbuddyToken&&req.method==='POST'&&['/api/workbuddy/widget','/api/workbuddy/heartbeat','/api/workbuddy/next','/api/workbuddy/take','/api/workbuddy/report'].includes(req.url))req.scope='workbuddy';
+   else if(auth==='Bearer '+mcpToken&&preferences.mcp)req.scope='mcp';
+   else if(preferences.workbuddy&&auth==='Bearer '+workbuddyToken&&req.method==='POST'&&['/api/workbuddy/widget','/api/workbuddy/heartbeat','/api/workbuddy/next','/api/workbuddy/take','/api/workbuddy/report'].includes(req.url))req.scope='workbuddy';
    else return rep.code(401).send({error:'连接失效，请重新运行启动器'});
    if(req.scope==='mcp'&&!/^\/api\/(agents|jobs(\/[a-f0-9-]+(\/action)?)?)$/.test(req.url))return rep.code(403).send({error:'超出 MCP 权限'});
+   if(req.scope==='mcp')lastMcp=Date.now();
    if(req.method==='POST'&&req.headers['content-type']?.split(';')[0]!=='application/json')return rep.code(415).send({error:'需要 JSON'});
  });
- app.get('/health',async()=>({app:'AgentManager',version:'0.6'}));
+ app.get('/health',async()=>({app:'AgentManager',version:'0.7'}));
  app.get('/',async(req,rep)=>rep.type('text/html; charset=utf-8').send(page()));
+ app.post('/api/preferences/language',async req=>{
+   const language=req.body?.language;
+   if(!['zh-CN','en'].includes(language))throw Error('Invalid language');
+   savePrefs({...preferences,language});return {ok:true}
+ });
+ app.get('/api/connections',async()=>({preferences,lastMcp,servers:{
+  mcp:{mcpServers:{agent_manager:{command:process.execPath,args:[path.join(base,'server','mcp.mjs')]}}},
+  workbuddy:{mcpServers:{agent_manager_workbuddy:wbConfig}}
+ }}));
+ app.post('/api/connections',async req=>{
+  const {id,enabled}=req.body||{};
+  if(!['mcp','workbuddy'].includes(id)||typeof enabled!=='boolean')throw Error('Invalid connector');
+  if(!enabled&&id==='workbuddy'&&[...mgr.jobs.values()].some(j=>j.state==='manual'&&(j.wbClaimed||j.wbWake)))throw Error('Finish active WorkBuddy handoffs first.');
+  savePrefs({...preferences,[id]:enabled});return {ok:true}
+ });
  app.get('/api/workbuddy/config',async()=>({mcpServers:{agent_manager_workbuddy:wbConfig}}));
  app.get('/api/agents',async()=>agents());
  app.get('/api/state',async()=>{
    const s=sample();const delta=s.total-cpu.total;const usage=delta>0?Math.round(100*(1-(s.idle-cpu.idle)/delta)):0;cpu=s;
    const roomList=mgr.rooms.list(),windows=roomList.find(x=>x.mode==='windows');
    const windowsConnect={...mgr.rooms.windowsStatus,...(!windows?.sessionId?panelLogonState():{blocked:false})};
-   return {windowsConnect,windowsDesktop:process.platform==='win32'&&process.arch==='x64',rooms:roomList,agents:agents(),workbuddy:stateWB(),jobs:mgr.list(),settings:mgr.settings,version:mgr.version,resources:{cpu:usage,ram:os.totalmem(),free:os.freemem(),rss:process.memoryUsage().rss},home};
+   return {preferences,windowsConnect,windowsDesktop:process.platform==='win32'&&process.arch==='x64',rooms:roomList,agents:agents(),workbuddy:stateWB(),jobs:mgr.list(),settings:mgr.settings,version:mgr.version,resources:{cpu:usage,ram:os.totalmem(),free:os.freemem(),rss:process.memoryUsage().rss},home};
  });
  app.get('/api/rooms',async()=>mgr.rooms.list());
  app.post('/api/windows/show-login',async()=>{

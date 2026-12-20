@@ -12,11 +12,23 @@ const brands=['codex-color','workbuddy-color','hermesagent','qwen-color'].map(k=
  return 'data:image/svg+xml;base64,'+Buffer.from(svg).toString('base64');
 });
 const licenses=['Lucide','LobeIcons'].map(x=>x+'\n'+read('licenses/'+x+'.txt')).join('\n');
-function documentPage(){return `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+const dictionary=JSON.parse(read('en.json'));
+const english=src=>src.split('\n').map(line=>{
+ if(line.trim().startsWith('//'))return line;
+ return line.replace(/[\p{Script=Han}「【][\p{Script=Han}。？：，、·「」【】（）！…；“”→\w +./%×-]*/gu,part=>{
+   const key=part.trimEnd();
+   if(!Object.hasOwn(dictionary,key))throw Error('Missing translation '+key);
+   return dictionary[key]+part.slice(key.length)
+ })
+}).join('\n').replaceAll("toLocaleString('zh-CN'","toLocaleString('en-US'").replace('>English</button>','>中文</button>').replaceAll('（',' (').replaceAll('）',')').replaceAll('，',', ').replaceAll('」','”').replaceAll('。','. ');
+function documentPage(en=false){
+const source=read('shared.js')+'\n'+read('live.js');
+const script=en?read('runtime.en.js')+'\n'+english(source):source;
+new (require('node:vm').Script)(script);return `<!doctype html>
+<html lang="${en?'en':'zh-CN'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Agent Manager · 工作台</title>
+<title>Agent Manager · ${en?'Dashboard':'工作台'}</title>
 <style>${read('style.css')}${read('live.css')}</style></head>
 <body>
 <svg style="display:none" aria-hidden="true"><defs>${sprite}</defs></svg>
@@ -27,8 +39,8 @@ function documentPage(){return `<!doctype html>
 <script>
 'use strict';
 const brands=${JSON.stringify(brands)};
-${read('shared.js')}
-${read('live.js')}
+${script}
 </script>
 </body></html>`;}
 fs.writeFileSync(path.join(here,'live.html'),documentPage());
+fs.writeFileSync(path.join(here,'live.en.html'),documentPage(true));

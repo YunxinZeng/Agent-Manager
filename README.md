@@ -1,27 +1,54 @@
 # Agent Manager
 
-在 Windows 上集中分配 AI 任务、查看进度和验收结果。支持先创建桌面，再指定派单模型和执行模型。完整桌面使用 Windows 子会话，无需安装虚拟机。
+**Computer use on a separate Windows desktop. Your mouse stays yours.**
 
-[下载 Windows x64 版](https://github.com/YunxinZeng/Agent-Manager/releases/latest) · [使用说明](使用说明.md) · [MIT 许可证](LICENSE)
+Keep working or playing a game on your main desktop while an agent operates supported apps in a Windows child session. The agent has its own pointer, keyboard focus and windows. Watch the live desktop in the dashboard or pop it out into a separate viewer. Close the preview and the session stays open.
 
-## 运行
+[Download for Windows x64](https://github.com/YunxinZeng/Agent-Manager/releases/latest) · [简体中文](README.zh-CN.md) · [MIT license](LICENSE)
 
-下载 Release 中的 Windows 压缩包，完整解压到可写目录，双击 **启动 Agent Manager.vbs**。若系统禁止 VBS，使用 **启动本机面板.cmd**。源码 ZIP 需要先构建。
+![Agent Manager in English showing the Windows desktop launcher, game mode and independent planner and executor controls](docs/dashboard-en.png)
 
-| 功能 | 当前范围 |
+## How desktop isolation works
+
+1. **Open a Windows desktop.** Create it before assigning work. Windows handles sign-in in its own security dialog. You do not need a virtual machine.
+2. **Assign an agent and a model.** Choose the execution desktop explicitly. Supported computer-use actions run inside that session. If the session becomes unavailable, the manager stops those actions instead of redirecting them to your main desktop.
+3. **Watch or take control.** The live view is read-only by default. When the desktop is idle, take exclusive control from the panel. Other viewers stay read-only until you release it.
+4. **Leave the session running.** Finishing a job or closing a preview keeps your apps open. Save your work before signing out.
+
+**Game mode** holds new jobs that could compete for GPU resources or run through unverified external automation. It does not stop applications already running. Windows sign-in itself can briefly take focus.
+
+## Coordinate agents in one dashboard
+
+| Feature | What you can do |
 | --- | --- |
-| Windows 桌面 | 独立任务栏、窗口、鼠标和键盘焦点，支持只读预览和手动接管 |
-| 后台工作窗口 | 可开多张，用于文字任务、进度和离线文稿 |
-| 模型调度 | 直接派单、模型拟单、人工确认、排队、回填和验收 |
-| 执行器 | Codex、Claude Code、Ollama 等按本机安装和授权状态启用。WorkBuddy 使用原客户端和 MCP 连接器 |
+| Multi-agent collaboration | Pick different planners and executors. For example, let Codex draft instructions, review them, then send the approved task to a local model. |
+| Skill management | Write reusable instructions, assign them to specific agents and keep a copy with each task. |
+| MCP connections | Inspect the built-in stdio configurations and independently enable or disable incoming requests from the general MCP bridge and WorkBuddy. |
+| Projects | Group tasks by project, filter the workspace and review each run in its own directory. |
+| Review | Inspect results, compare exact expected text, accept work or return it for changes. |
+| English and Chinese | Switch languages in the top bar. The manager remembers your choice across restarts. |
 
-[Windows 子会话](https://learn.microsoft.com/windows/win32/termserv/child-sessions)要求兼容的 Windows x64 系统和已启用的子会话能力。一次只能连接一个完整子桌面。同一桌面的任务串行执行。主、子会话共享账户、文件和硬件资源。该功能不构成安全沙箱，也不保证所有游戏、应用都能隔离输入。
+![English MCP connection controls for Codex and WorkBuddy](docs/mcp-en.png)
 
-当前桌面自动操作支持打开资源管理器、画图、计算器和记事本，以及在新记事本文档中写入并回读文字。没有通用的任意应用自动控制能力。
+## Get started
 
-## 从源码构建
+Download the **Windows x64 ZIP** from [Releases](https://github.com/YunxinZeng/Agent-Manager/releases/latest), extract it completely and double-click **Start Agent Manager.vbs**. If scripts are disabled, use **启动本机面板.cmd**. Select **English** in the top bar if the dashboard opens in Chinese.
 
-使用 Windows x64、Node.js 24.2 或更高版本、npm 和 Windows 自带的 .NET Framework 4.x 编译器。
+The ZIP includes Node.js. Install and sign in to your preferred agent clients separately. API usage may incur charges. Never share the local dashboard URL or the contents of the workspace under `%LOCALAPPDATA%\AgentManager`.
+
+Try **Open Calculator** or **Open Notepad and type "Hello from Agent Manager"** on an assigned Windows desktop.
+
+## Supported scope
+
+- Requires compatible Windows x64 with .NET Framework 4.x and [Windows child sessions](https://learn.microsoft.com/windows/win32/termserv/child-sessions) enabled. Windows supports one active child session per PC. Tasks sharing that desktop run in sequence. Additional work windows can handle text and documents in parallel.
+- Desktop automation currently supports launching File Explorer, Notepad, Paint and Calculator, and writing and verifying text in a new Notepad document. General control of arbitrary apps is not available.
+- Codex, Claude Code and Ollama can be selected for supported desktop tasks when available. WorkBuddy uses its own client and MCP handoffs. Its client is outside the isolated session.
+- The child session shares your Windows account, files and hardware. It provides input isolation, not a security sandbox. Exclusive fullscreen games, third-party single-instance apps and system notifications can behave differently.
+- The dashboard is bilingual. User content, external agent responses, native Windows dialogs and some diagnostic messages retain their original language.
+
+## Build from source
+
+Use Windows x64, Node.js 24.2 or later, npm and the .NET Framework 4.x compiler.
 
 ```powershell
 npm ci --ignore-scripts
@@ -31,14 +58,6 @@ npm test
 node server/main.mjs --open
 ```
 
-独立 Firefox 供浏览器自检、文稿和开发测试使用。首次安装需要网络。普通 Windows 桌面和任务面板不依赖 Firefox。模型客户端、模型权重和凭据需自行配置。
+The separate Playwright Firefox runtime is used for document generation, browser checks and tests. The main dashboard and Windows child desktop work without it. The browser setup step requires network access.
 
-## 源码
-
-- `前端/` 包含中文面板、图标及本地构建脚本。
-- `server/child/` 管理 Windows 子会话、屏幕采集、受控输入和登录反馈。
-- `server/desktop/` 包含工作窗口与本地自检程序。
-- `server/` 包含任务队列、SQLite 存储、HTTP 服务及模型适配器。
-- `widget/` 与 `tests/` 分别提供 WorkBuddy 接单卡和回归测试。
-
-请勿提交本地工作目录、连接文件、任务结果或个人截图。第三方组件授权见 [NOTICE.md](NOTICE.md)。
+See [third-party notices](NOTICE.md) for component licenses.

@@ -32,7 +32,7 @@ function sidebar(){
 function topbar(local=false){
  return `<header><div class="line">${mini('collapse','panel-left','切换导航栏')}<span class="cut"></span>
  <button class="projectpick" ${act('projectPick')}>${ic('layers',17)}<span>${esc(data.projects[proj]||'全部项目')}</span>${ic('chevron-down',14)}</button></div>
- <div class="headerRight">
+ <div class="headerRight"><button type="button" class="localeBtn" data-a="language" aria-label="English / 中文">English</button>
  <button class="search" ${act('search')} aria-label="搜索任务、Agent">${ic('search',16)}<span>搜索任务、Agent</span><kbd>Ctrl K</kbd></button>
  <button class="demoTag" ${act('about')}>${local?ic('server',14)+'本机服务':ic('flask-conical',14)+'演示模式'}</button>
  <span class="cut"></span><button class="mini bell" ${act('notify')} title="消息中心" aria-label="消息中心">${ic('bell',19)}${pending().length?'<b></b>':''}</button>

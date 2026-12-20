@@ -4,7 +4,8 @@ const launchParts=location.hash.slice(directWindows?9:1).split('/');
 let launchTicket=directWindows&&/^[0-9a-f]{64}$/.test(launchParts[1])?launchParts[1]:'';
 const secret=launchParts[0]||sessionStorage.getItem('agent.session');
 if(location.hash){sessionStorage.setItem('agent.session',secret);history.replaceState(null,'',location.pathname)}
-let data,proj=-1,page='home',mobile=false,compact=localStorage.getItem('compact')==='true',modal='',focusId='',tab='all',snap,rev='',busy=false,frameUrls=new Map(),watchers=new Map(),frameIndex=-1,extra=false;
+let data,proj=-1,page=nav.some(x=>x[0]===sessionStorage.getItem('am.page'))?sessionStorage.getItem('am.page'):'home',mobile=false,compact=localStorage.getItem('compact')==='true',modal='',focusId='',tab='all',snap,rev='',busy=false,frameUrls=new Map(),watchers=new Map(),frameIndex=-1,extra=false;
+sessionStorage.removeItem('am.page');
 const st={queue:'排队中',held:'暂缓',requested:'待授权',planning:'派单中',plan:'待确认派单',executing:'执行中',manual:'待手动交接',review:'待验收',unknown:'待核对',done:'已验收',failed:'失败',stopping:'停止中',cancelled:'已取消',rejected:'已退回',interrupted:'曾中断'};
 const run=j=>['planning','executing','stopping'].includes(j.state);
 const attention=j=>['review','requested','manual','plan','unknown','failed','interrupted'].includes(j.state);
@@ -48,8 +49,12 @@ const agentFlag=a=>`<span class="status ${connected(a)?'run':a.status==='found'?
 const allBtn=(s,a,v)=>btn(s,'arrow-right',a,v,'primary');
 async function api(route,payload,blob=false,keepalive=false){
  const r=await fetch('/api/'+route,{keepalive,method:payload===undefined?'GET':'POST',cache:'no-store',headers:{Authorization:'Bearer '+secret,...(payload===undefined?{}:{'Content-Type':'application/json'})},body:payload===undefined?undefined:JSON.stringify(payload)});
- if(!r.ok)throw Object.assign(Error((await r.json().catch(()=>({}))).error||'请求失败 '+r.status),{status:r.status});
- return blob?r.blob():r.json()
+ if(!r.ok){
+   const msg=(await r.json().catch(()=>({}))).error||'请求失败 '+r.status;
+   throw Object.assign(Error(typeof englishStatus==='function'?englishStatus(msg):msg),{status:r.status})
+ }
+ if(blob)return r.blob();
+ const result=await r.json();return typeof englishResponse==='function'?englishResponse(route,result):result
 }
 function warn(e){
  let msg=e?.message||String(e);
@@ -186,8 +191,16 @@ function tasks(){
  const list=jobs().filter(j=>tab==='all'||tab==='run'&&run(j)||tab==='attention'&&attention(j)||tab===j.state);
  return head('任务中心',pause()+newButton())+`<div class="toolbar">${tabs([['all','全部'],['run','运行中'],['queue','排队中'],['held','暂缓'],['attention','待处理'],['done','已验收']],tab,'filter')}<small>${list.length} 个任务</small></div><section class="panel tablePanel">${rowList(list)}</section>`
 }
+async function connections(){
+ const {preferences,lastMcp,servers}=await api('connections');
+ modal='connections';
+ const row=(key,label,note)=>`<section class="mcpRow"><div class="line"><h3>${label}</h3><span class="push"></span><small>${preferences[key]?'已启用':'已禁用'}</small>${sw('mcpToggle',preferences[key],key,label)}</div>
+  <p>${esc(note)}</p><details><summary>连接配置</summary><textarea readonly spellcheck="false" aria-label="${label} JSON">${esc(JSON.stringify(servers[key],null,2))}</textarea></details></section>`;
+ dialog('MCP 连接管理',row('mcp','Codex / MCP',lastMcp?'上次请求 '+fmt(lastMcp):'允许外部客户端派单，模型请求仍需人工确认。')+
+ row('workbuddy','WorkBuddy MCP',cardWords())+'<p>开关控制管理器是否接受该连接的请求，不会修改外部客户端配置。</p>'+foot(btn('关闭','','close')))
+}
 function agentsPage(){
- return head('Agent 接入',btn('检测本地接口','refresh-cw','detect'),'只检查已安装的命令和本机服务。接口已检测不代表已登录或完成推理。')+
+ return head('Agent 接入',btn('MCP 连接管理','plug-2','connections')+btn('检测本地接口','refresh-cw','detect'),'只检查已安装的命令和本机服务。接口已检测不代表已登录或完成推理。')+
  `<div class="grid2">${engines().map(a=>`<section class="panel block"><div class="line">${iconOf(a,36)}<div><h2>${esc(a.name)}</h2><small>${esc(a.label)} ${esc(a.desktopVersion?' · 桌面版 '+a.desktopVersion:a.version||'')}</small></div><span class="push"></span>${agentFlag(a)}</div>
  <p class="desc">${esc(a.error||a.bridge&&(cardWords()+' · 自动排队 '+(card().awaiting||0)+' 项 · 手动 '+snap.workbuddy.pending+' 项')||a.manual&&'通过交接单手动发送并导入结果，未连接远程服务。'||a.status==='missing'&&'未在 PATH 中检测到可用程序。'||(a.models.length?a.models.length+' 个候选模型':a.kind==='acp'?'可按需获取可选模型。':'使用平台默认配置'))}</p>
  <div class="actions end">${btn('接入详情','plug-2','agent',a.id)}${a.manual?'':btn('检测','refresh-cw','probe',a.id)}${a.status==='missing'?'':btn(a.bridge?'分配任务':a.manual?'创建交接单':'派单','plus','new',a.id,'primary')}</div></section>`).join('')}</div>`
@@ -430,6 +443,13 @@ const trigger=async el=>{
  const a=el.dataset.a,v=el.dataset.v,n=Number(v);
  switch(a){
  case 'nav':navigate(v);break;
+ case 'language':{
+   if($('quick')?.querySelector('textarea')?.value&& !confirm('切换语言会清空当前草稿。继续吗？'))break;
+   await api('preferences/language',{language:document.documentElement.lang==='en'?'zh-CN':'en'});
+   sessionStorage.setItem('am.page',page);location.reload();break
+ }
+ case 'connections':await connections();break;
+ case 'mcpToggle':await api('connections',{id:v,enabled:el.getAttribute('aria-checked')!=='true'});await sync(true);await connections();break;
  case 'collapse':if(innerWidth<=980)mobile=!mobile;else{compact=!compact;localStorage.setItem('compact',String(compact))}render();break;
  case 'game':await change({game:!data.game});notice(data.game?'已暂缓新模型步骤，已启动的进程不会自动停止':'已切回日常模式，允许继续执行');break;
  case 'privateOllama':await change({privateOllama:!data.privateOllama});break;

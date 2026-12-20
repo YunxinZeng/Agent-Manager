@@ -89,3 +89,13 @@ dialog.windowsDialog{width:min(1250px,95vw);max-height:95dvh}
 .windowsIntro:disabled .btn{background:#48465d;color:#dedbea}
 @media(max-width:780px){.signinStrip{flex-wrap:wrap}.signinStrip .signinActions{margin-left:0;width:100%}.signinStrip .signinActions>.btn{flex:1;min-width:fit-content}.signinStrip>.introGlyph{display:none}}
 #toast.error{background:#35292b;border-color:#79504d}#toast.error .icon{color:#ffb19d;flex-shrink:0}
+.localeBtn{padding:6px 10px;border-radius:7px;font-weight:600;font-size:13px;line-height:18px;border:1px solid #575273;color:#c6bbff;background:#302d47;white-space:nowrap}
+.localeBtn:hover{background:#403b60;color:white}
+.mcpRow{border-top:1px solid var(--rule);padding:16px 0}.mcpRow textarea{width:100%;min-height:185px;margin-top:10px;font:12px/1.6 monospace}.mcpRow summary{cursor:pointer;color:#bbb0ff}.mcpRow p{margin:8px 0}
+html[lang=en] .btn{white-space:normal;line-height:1.25;min-height:34px;height:auto}
+html[lang=en] .actions,html[lang=en] .pageHead,html[lang=en] .previewbar{flex-wrap:wrap}
+html[lang=en] .navitem{font-size:14px}
+html[lang=en] .stat{height:auto;min-height:115px}
+html[lang=en] .headerRight{min-width:0}
+html[lang=en] .roomInfo,html[lang=en] .desc{overflow-wrap:anywhere}
+@media(max-width:640px){.localeBtn{padding:4px 6px;font-size:12px}.headerRight{gap:5px}html[lang=en] .btn{font-size:12px}}
